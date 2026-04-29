@@ -232,6 +232,24 @@ func (s *Server) handleProxy(w http.ResponseWriter, r *http.Request) {
 	// use the MITM ingress, where Proxy-Authorization is broker-scoped.
 	brokercore.ApplyInjection(r.Header, outReq.Header, inject, "Authorization")
 
+	// Apply query-param injection to the outbound URL.
+	brokercore.ApplyQueryParams(outReq.URL, inject.QueryParams)
+
+	// Apply body-param injection to the outbound request body.
+	if len(inject.BodyParams) > 0 {
+		newBody, newCT, err := brokercore.ApplyBodyParams(outReq.Body, r.Header.Get("Content-Type"), inject.BodyParams)
+		if err != nil {
+			proxyError(w, http.StatusBadGateway, "body_injection_error", "Failed to inject body parameters")
+			emit(http.StatusBadGateway, "body_injection_error")
+			return
+		}
+		outReq.Body = newBody
+		outReq.Header.Set("Content-Type", newCT)
+		// Clear Content-Length so Go's HTTP client recalculates it
+		outReq.ContentLength = -1
+		outReq.Header.Del("Content-Length")
+	}
+
 	// Apply any declared substitutions to the outbound URL and headers.
 	// Surfaces not listed in the substitution's `in:` are not scanned —
 	// scope is the security boundary.

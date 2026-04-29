@@ -100,6 +100,23 @@ func (p *Proxy) forwardHandler(target, host string, scope *brokercore.ProxyScope
 		// Authorization is the client's own upstream header.
 		brokercore.ApplyInjection(r.Header, outReq.Header, inject)
 
+		// Apply query-param injection to the outbound URL.
+		brokercore.ApplyQueryParams(outReq.URL, inject.QueryParams)
+
+		// Apply body-param injection to the outbound request body.
+		if len(inject.BodyParams) > 0 {
+			newBody, newCT, err := brokercore.ApplyBodyParams(outReq.Body, r.Header.Get("Content-Type"), inject.BodyParams)
+			if err != nil {
+				http.Error(w, "bad gateway", http.StatusBadGateway)
+				emit(http.StatusBadGateway, "body_injection_error")
+				return
+			}
+			outReq.Body = newBody
+			outReq.Header.Set("Content-Type", newCT)
+			outReq.ContentLength = -1
+			outReq.Header.Del("Content-Length")
+		}
+
 		// Apply any declared substitutions to the outbound URL and
 		// headers. Surfaces not listed in the substitution's `in:` are
 		// not scanned — scope is the security boundary.
