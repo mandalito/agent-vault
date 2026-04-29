@@ -272,6 +272,10 @@ func (a *Auth) CredentialKeys() []string {
 		return []string{a.Key}
 	case "custom":
 		return credentialKeysFromHeaders(a.Headers)
+	case "body-param":
+		return []string{a.BodyKey}
+	case "query-param":
+		return []string{a.QueryKey}
 	case "passthrough":
 		return nil
 	default:
@@ -295,16 +299,26 @@ func credentialKeysFromHeaders(headers map[string]string) []string {
 	return keys
 }
 
-// Resolve resolves the auth config into a map of HTTP headers ready for attachment.
+// ResolveResult holds the resolved credential injection targets.
+type ResolveResult struct {
+	// Headers are HTTP headers to set on the outbound request.
+	Headers map[string]string
+	// BodyParams are form-urlencoded parameters to inject into the request body.
+	BodyParams map[string]string
+	// QueryParams are URL query parameters to append to the request URL.
+	QueryParams map[string]string
+}
+
+// Resolve resolves the auth config into a ResolveResult ready for injection.
 // The getCredential function retrieves decrypted credential values by key name.
-func (a *Auth) Resolve(getCredential func(key string) (string, error)) (map[string]string, error) {
+func (a *Auth) Resolve(getCredential func(key string) (string, error)) (*ResolveResult, error) {
 	switch a.Type {
 	case "bearer":
 		val, err := getCredential(a.Token)
 		if err != nil {
 			return nil, err
 		}
-		return map[string]string{"Authorization": "Bearer " + val}, nil
+		return &ResolveResult{Headers: map[string]string{"Authorization": "Bearer " + val}}, nil
 
 	case "basic":
 		user, err := getCredential(a.Username)
@@ -319,7 +333,7 @@ func (a *Auth) Resolve(getCredential func(key string) (string, error)) (map[stri
 			}
 		}
 		encoded := base64.StdEncoding.EncodeToString([]byte(user + ":" + pass))
-		return map[string]string{"Authorization": "Basic " + encoded}, nil
+		return &ResolveResult{Headers: map[string]string{"Authorization": "Basic " + encoded}}, nil
 
 	case "api-key":
 		val, err := getCredential(a.Key)
@@ -330,10 +344,28 @@ func (a *Auth) Resolve(getCredential func(key string) (string, error)) (map[stri
 		if header == "" {
 			header = "Authorization"
 		}
-		return map[string]string{header: a.Prefix + val}, nil
+		return &ResolveResult{Headers: map[string]string{header: a.Prefix + val}}, nil
 
 	case "custom":
-		return resolveHeaders(a.Headers, getCredential)
+		headers, err := resolveHeaders(a.Headers, getCredential)
+		if err != nil {
+			return nil, err
+		}
+		return &ResolveResult{Headers: headers}, nil
+
+	case "body-param":
+		val, err := getCredential(a.BodyKey)
+		if err != nil {
+			return nil, err
+		}
+		return &ResolveResult{BodyParams: map[string]string{a.ParamName: val}}, nil
+
+	case "query-param":
+		val, err := getCredential(a.QueryKey)
+		if err != nil {
+			return nil, err
+		}
+		return &ResolveResult{QueryParams: map[string]string{a.ParamName: val}}, nil
 
 	case "passthrough":
 		// Passthrough injects nothing. Callers should branch on the service

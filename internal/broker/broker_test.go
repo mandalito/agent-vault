@@ -219,18 +219,18 @@ func testGetCredential(creds map[string]string) func(string) (string, error) {
 
 func TestAuthResolveBearer(t *testing.T) {
 	a := Auth{Type: "bearer", Token: "STRIPE_KEY"}
-	resolved, err := a.Resolve(testGetCredential(map[string]string{"STRIPE_KEY": "sk_live_xxx"}))
+	result, err := a.Resolve(testGetCredential(map[string]string{"STRIPE_KEY": "sk_live_xxx"}))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if resolved["Authorization"] != "Bearer sk_live_xxx" {
-		t.Fatalf("expected 'Bearer sk_live_xxx', got %q", resolved["Authorization"])
+	if result.Headers["Authorization"] != "Bearer sk_live_xxx" {
+		t.Fatalf("expected 'Bearer sk_live_xxx', got %q", result.Headers["Authorization"])
 	}
 }
 
 func TestAuthResolveBasic(t *testing.T) {
 	a := Auth{Type: "basic", Username: "USER_KEY", Password: "PASS_KEY"}
-	resolved, err := a.Resolve(testGetCredential(map[string]string{
+	result, err := a.Resolve(testGetCredential(map[string]string{
 		"USER_KEY": "myuser",
 		"PASS_KEY": "mypass",
 	}))
@@ -238,52 +238,52 @@ func TestAuthResolveBasic(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	expected := "Basic " + base64.StdEncoding.EncodeToString([]byte("myuser:mypass"))
-	if resolved["Authorization"] != expected {
-		t.Fatalf("expected %q, got %q", expected, resolved["Authorization"])
+	if result.Headers["Authorization"] != expected {
+		t.Fatalf("expected %q, got %q", expected, result.Headers["Authorization"])
 	}
 }
 
 func TestAuthResolveBasicNoPassword(t *testing.T) {
 	a := Auth{Type: "basic", Username: "API_KEY"}
-	resolved, err := a.Resolve(testGetCredential(map[string]string{"API_KEY": "key123"}))
+	result, err := a.Resolve(testGetCredential(map[string]string{"API_KEY": "key123"}))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	expected := "Basic " + base64.StdEncoding.EncodeToString([]byte("key123:"))
-	if resolved["Authorization"] != expected {
-		t.Fatalf("expected %q, got %q", expected, resolved["Authorization"])
+	if result.Headers["Authorization"] != expected {
+		t.Fatalf("expected %q, got %q", expected, result.Headers["Authorization"])
 	}
 }
 
 func TestAuthResolveApiKey(t *testing.T) {
 	a := Auth{Type: "api-key", Key: "MY_KEY", Header: "X-API-Key"}
-	resolved, err := a.Resolve(testGetCredential(map[string]string{"MY_KEY": "abc123"}))
+	result, err := a.Resolve(testGetCredential(map[string]string{"MY_KEY": "abc123"}))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if resolved["X-API-Key"] != "abc123" {
-		t.Fatalf("expected 'abc123', got %q", resolved["X-API-Key"])
+	if result.Headers["X-API-Key"] != "abc123" {
+		t.Fatalf("expected 'abc123', got %q", result.Headers["X-API-Key"])
 	}
 }
 
 func TestAuthResolveApiKeyWithPrefix(t *testing.T) {
 	a := Auth{Type: "api-key", Key: "MY_KEY", Header: "Authorization", Prefix: "Bearer "}
-	resolved, err := a.Resolve(testGetCredential(map[string]string{"MY_KEY": "tok_xxx"}))
+	result, err := a.Resolve(testGetCredential(map[string]string{"MY_KEY": "tok_xxx"}))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if resolved["Authorization"] != "Bearer tok_xxx" {
-		t.Fatalf("expected 'Bearer tok_xxx', got %q", resolved["Authorization"])
+	if result.Headers["Authorization"] != "Bearer tok_xxx" {
+		t.Fatalf("expected 'Bearer tok_xxx', got %q", result.Headers["Authorization"])
 	}
 }
 
 func TestAuthResolveApiKeyDefaultHeader(t *testing.T) {
 	a := Auth{Type: "api-key", Key: "MY_KEY"}
-	resolved, err := a.Resolve(testGetCredential(map[string]string{"MY_KEY": "val"}))
+	result, err := a.Resolve(testGetCredential(map[string]string{"MY_KEY": "val"}))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if _, ok := resolved["Authorization"]; !ok {
+	if _, ok := result.Headers["Authorization"]; !ok {
 		t.Fatal("expected Authorization header as default")
 	}
 }
@@ -293,18 +293,18 @@ func TestAuthResolveCustom(t *testing.T) {
 		"Authorization": "Bearer {{ STRIPE_KEY }}",
 		"X-API-Key":     "{{ API_KEY }}",
 	}}
-	resolved, err := a.Resolve(testGetCredential(map[string]string{
+	result, err := a.Resolve(testGetCredential(map[string]string{
 		"STRIPE_KEY": "sk_live_xxx",
 		"API_KEY":    "key123",
 	}))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if resolved["Authorization"] != "Bearer sk_live_xxx" {
-		t.Fatalf("expected 'Bearer sk_live_xxx', got %q", resolved["Authorization"])
+	if result.Headers["Authorization"] != "Bearer sk_live_xxx" {
+		t.Fatalf("expected 'Bearer sk_live_xxx', got %q", result.Headers["Authorization"])
 	}
-	if resolved["X-API-Key"] != "key123" {
-		t.Fatalf("expected 'key123', got %q", resolved["X-API-Key"])
+	if result.Headers["X-API-Key"] != "key123" {
+		t.Fatalf("expected 'key123', got %q", result.Headers["X-API-Key"])
 	}
 }
 
@@ -440,15 +440,15 @@ func TestAuthCredentialKeysPassthrough(t *testing.T) {
 
 func TestAuthResolvePassthrough(t *testing.T) {
 	a := Auth{Type: "passthrough"}
-	resolved, err := a.Resolve(func(key string) (string, error) {
+	result, err := a.Resolve(func(key string) (string, error) {
 		t.Fatalf("getCredential should not be called for passthrough, got %q", key)
 		return "", nil
 	})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if resolved != nil {
-		t.Fatalf("expected nil headers, got %v", resolved)
+	if result != nil {
+		t.Fatalf("expected nil result, got %v", result)
 	}
 }
 
@@ -677,5 +677,45 @@ func TestServiceCredentialKeysOnlyAuth(t *testing.T) {
 	keys := s.CredentialKeys()
 	if len(keys) != 1 || keys[0] != "MY_KEY" {
 		t.Fatalf("expected [MY_KEY], got %v", keys)
+	}
+}
+
+func TestResolveBodyParam(t *testing.T) {
+	a := Auth{Type: "body-param", BodyKey: "JELASTIC_TOKEN", ParamName: "session"}
+	getCred := func(key string) (string, error) {
+		if key == "JELASTIC_TOKEN" {
+			return "abc123", nil
+		}
+		return "", fmt.Errorf("unknown key")
+	}
+	result, err := a.Resolve(getCred)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(result.Headers) != 0 {
+		t.Fatalf("expected no headers, got %v", result.Headers)
+	}
+	if result.BodyParams == nil || result.BodyParams["session"] != "abc123" {
+		t.Fatalf("expected body param session=abc123, got %v", result.BodyParams)
+	}
+}
+
+func TestResolveQueryParam(t *testing.T) {
+	a := Auth{Type: "query-param", QueryKey: "MOODLE_TOKEN", ParamName: "wstoken"}
+	getCred := func(key string) (string, error) {
+		if key == "MOODLE_TOKEN" {
+			return "tok456", nil
+		}
+		return "", fmt.Errorf("unknown key")
+	}
+	result, err := a.Resolve(getCred)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(result.Headers) != 0 {
+		t.Fatalf("expected no headers, got %v", result.Headers)
+	}
+	if result.QueryParams == nil || result.QueryParams["wstoken"] != "tok456" {
+		t.Fatalf("expected query param wstoken=tok456, got %v", result.QueryParams)
 	}
 }
