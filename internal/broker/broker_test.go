@@ -353,6 +353,55 @@ func TestValidateConfigInvalidAuth(t *testing.T) {
 
 // --- Passthrough tests ---
 
+func TestAuthValidateBodyParam(t *testing.T) {
+	a := Auth{Type: "body-param", BodyKey: "JELASTIC_TOKEN", ParamName: "session"}
+	if err := a.Validate(); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+}
+
+func TestAuthValidateBodyParamMissingBodyKey(t *testing.T) {
+	a := Auth{Type: "body-param", ParamName: "session"}
+	if err := a.Validate(); err == nil {
+		t.Fatal("expected error for missing body_key")
+	}
+}
+
+func TestAuthValidateBodyParamMissingParamName(t *testing.T) {
+	a := Auth{Type: "body-param", BodyKey: "JELASTIC_TOKEN"}
+	if err := a.Validate(); err == nil {
+		t.Fatal("expected error for missing param_name")
+	}
+}
+
+func TestAuthValidateBodyParamUnexpectedField(t *testing.T) {
+	a := Auth{Type: "body-param", BodyKey: "KEY", ParamName: "session", Token: "X"}
+	if err := a.Validate(); err == nil {
+		t.Fatal("expected error for unexpected field")
+	}
+}
+
+func TestAuthValidateQueryParam(t *testing.T) {
+	a := Auth{Type: "query-param", QueryKey: "MOODLE_TOKEN", ParamName: "wstoken"}
+	if err := a.Validate(); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+}
+
+func TestAuthValidateQueryParamMissingQueryKey(t *testing.T) {
+	a := Auth{Type: "query-param", ParamName: "wstoken"}
+	if err := a.Validate(); err == nil {
+		t.Fatal("expected error for missing query_key")
+	}
+}
+
+func TestAuthValidateQueryParamMissingParamName(t *testing.T) {
+	a := Auth{Type: "query-param", QueryKey: "MOODLE_TOKEN"}
+	if err := a.Validate(); err == nil {
+		t.Fatal("expected error for missing param_name")
+	}
+}
+
 func TestAuthValidatePassthrough(t *testing.T) {
 	a := Auth{Type: "passthrough"}
 	if err := a.Validate(); err != nil {

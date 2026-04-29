@@ -68,10 +68,19 @@ type Auth struct {
 
 	// type: custom — arbitrary header templates with {{ CREDENTIAL }} placeholders
 	Headers map[string]string `yaml:"headers,omitempty" json:"headers,omitempty"`
+
+	// type: body-param — inject credential as form-urlencoded body parameter
+	BodyKey string `yaml:"body_key,omitempty" json:"body_key,omitempty"`
+
+	// type: query-param — inject credential as URL query parameter
+	QueryKey string `yaml:"query_key,omitempty" json:"query_key,omitempty"`
+
+	// type: body-param | query-param — the parameter name in the request
+	ParamName string `yaml:"param_name,omitempty" json:"param_name,omitempty"`
 }
 
 // SupportedAuthTypes lists the valid auth type values.
-var SupportedAuthTypes = []string{"bearer", "basic", "api-key", "custom", "passthrough"}
+var SupportedAuthTypes = []string{"bearer", "basic", "api-key", "custom", "body-param", "query-param", "passthrough"}
 
 // CredentialKeyPattern validates credential key names: UPPER_SNAKE_CASE.
 var CredentialKeyPattern = regexp.MustCompile(`^[A-Z][A-Z0-9_]*$`)
@@ -168,6 +177,30 @@ func (a *Auth) Validate() error {
 		}
 		return nil
 
+	case "body-param":
+		if a.BodyKey == "" {
+			return fmt.Errorf("auth: \"body_key\" is required for body-param auth")
+		}
+		if a.ParamName == "" {
+			return fmt.Errorf("auth: \"param_name\" is required for body-param auth")
+		}
+		if err := checkUnexpectedFields(a, "body-param", "body_key", "param_name"); err != nil {
+			return err
+		}
+		return validateCredentialKey("body_key", a.BodyKey)
+
+	case "query-param":
+		if a.QueryKey == "" {
+			return fmt.Errorf("auth: \"query_key\" is required for query-param auth")
+		}
+		if a.ParamName == "" {
+			return fmt.Errorf("auth: \"param_name\" is required for query-param auth")
+		}
+		if err := checkUnexpectedFields(a, "query-param", "query_key", "param_name"); err != nil {
+			return err
+		}
+		return validateCredentialKey("query_key", a.QueryKey)
+
 	case "passthrough":
 		// Passthrough forwards client headers unchanged and injects nothing.
 		// No credential fields are permitted.
@@ -205,6 +238,9 @@ func checkUnexpectedFields(a *Auth, authType string, allowed ...string) error {
 		{"header", a.Header != ""},
 		{"prefix", a.Prefix != ""},
 		{"headers", len(a.Headers) > 0},
+		{"body_key", a.BodyKey != ""},
+		{"query_key", a.QueryKey != ""},
+		{"param_name", a.ParamName != ""},
 	}
 
 	for _, c := range checks {
