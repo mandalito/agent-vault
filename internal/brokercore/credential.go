@@ -20,6 +20,16 @@ type InjectResult struct {
 	// Nil for passthrough services.
 	Headers map[string]string
 
+	// BodyParams are form-urlencoded key=value pairs to inject into the
+	// request body. Values are SECRET — never log.
+	// Nil for header-only and passthrough services.
+	BodyParams map[string]string
+
+	// QueryParams are URL query parameters to append to the request URL.
+	// Values are SECRET — never log.
+	// Nil for header-only and passthrough services.
+	QueryParams map[string]string
+
 	// MatchedHost is the broker service host pattern that matched the
 	// target (e.g. "api.github.com"). Safe to log.
 	MatchedHost string
@@ -140,12 +150,16 @@ func (p *StoreCredentialProvider) Inject(ctx context.Context, vaultID, targetHos
 		return result, nil
 	}
 
-	headers, err := matched.Auth.Resolve(getCredential)
+	resolved, err := matched.Auth.Resolve(getCredential)
 	if err != nil {
 		return result, fmt.Errorf("%w: %v", ErrCredentialMissing, err)
 	}
 
-	result.Headers = headers
+	if resolved != nil {
+		result.Headers = resolved.Headers
+		result.BodyParams = resolved.BodyParams
+		result.QueryParams = resolved.QueryParams
+	}
 	result.Substitutions = resolvedSubs
 	return result, nil
 }
