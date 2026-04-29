@@ -226,6 +226,30 @@ func buildAuthFromFlags(cmd *cobra.Command, authType string) (*broker.Auth, erro
 		a.Header, _ = cmd.Flags().GetString("api-key-header")
 		a.Prefix, _ = cmd.Flags().GetString("api-key-prefix")
 
+	case "body-param":
+		bodyKey, _ := cmd.Flags().GetString("body-key")
+		if bodyKey == "" {
+			return nil, fmt.Errorf("--body-key is required for body-param auth")
+		}
+		paramName, _ := cmd.Flags().GetString("param-name")
+		if paramName == "" {
+			return nil, fmt.Errorf("--param-name is required for body-param auth")
+		}
+		a.BodyKey = bodyKey
+		a.ParamName = paramName
+
+	case "query-param":
+		queryKey, _ := cmd.Flags().GetString("query-key")
+		if queryKey == "" {
+			return nil, fmt.Errorf("--query-key is required for query-param auth")
+		}
+		paramName, _ := cmd.Flags().GetString("param-name")
+		if paramName == "" {
+			return nil, fmt.Errorf("--param-name is required for query-param auth")
+		}
+		a.QueryKey = queryKey
+		a.ParamName = paramName
+
 	case "custom":
 		return nil, fmt.Errorf("custom auth type requires JSON mode (-f); use flags for bearer, basic, or api-key")
 
@@ -251,6 +275,9 @@ func rejectCredentialFlags(cmd *cobra.Command, authType string) error {
 		"api-key-key",
 		"api-key-header",
 		"api-key-prefix",
+		"body-key",
+		"query-key",
+		"param-name",
 	}
 	for _, f := range credFlags {
 		if v, _ := cmd.Flags().GetString(f); v != "" {
@@ -267,13 +294,16 @@ func init() {
 	// Flag-driven mode.
 	proposalCreateCmd.Flags().String("host", "", "target service host (e.g. api.stripe.com)")
 	proposalCreateCmd.Flags().String("description", "", "service description")
-	proposalCreateCmd.Flags().String("auth-type", "", "auth type: bearer, basic, api-key, passthrough")
+	proposalCreateCmd.Flags().String("auth-type", "", "auth type: bearer, basic, api-key, custom, body-param, query-param, passthrough")
 	proposalCreateCmd.Flags().String("token-key", "", "credential key for bearer auth")
 	proposalCreateCmd.Flags().String("username-key", "", "credential key for basic auth username")
 	proposalCreateCmd.Flags().String("password-key", "", "credential key for basic auth password")
 	proposalCreateCmd.Flags().String("api-key-key", "", "credential key for api-key auth")
 	proposalCreateCmd.Flags().String("api-key-header", "", "header name for api-key (default Authorization)")
 	proposalCreateCmd.Flags().String("api-key-prefix", "", "prefix for api-key value")
+	proposalCreateCmd.Flags().String("body-key", "", "credential key for body-param auth")
+	proposalCreateCmd.Flags().String("query-key", "", "credential key for query-param auth")
+	proposalCreateCmd.Flags().String("param-name", "", "parameter name for body-param or query-param auth")
 	proposalCreateCmd.Flags().StringArray("credential", nil, "credential to request: KEY or KEY=description (repeatable)")
 
 	// Shared flags.

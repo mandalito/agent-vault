@@ -378,13 +378,16 @@ func init() {
 	serviceAddCmd.Flags().StringP("file", "f", "", "Path to services YAML file (upsert mode)")
 	serviceAddCmd.Flags().String("host", "", "Target service host (e.g. api.stripe.com)")
 	serviceAddCmd.Flags().String("description", "", "Service description")
-	serviceAddCmd.Flags().String("auth-type", "", "Auth type: bearer, basic, api-key, custom, passthrough")
+	serviceAddCmd.Flags().String("auth-type", "", "Auth type: bearer, basic, api-key, custom, body-param, query-param, passthrough")
 	serviceAddCmd.Flags().String("token-key", "", "Credential key for bearer auth")
 	serviceAddCmd.Flags().String("username-key", "", "Credential key for basic auth username")
 	serviceAddCmd.Flags().String("password-key", "", "Credential key for basic auth password")
 	serviceAddCmd.Flags().String("api-key-key", "", "Credential key for api-key auth")
 	serviceAddCmd.Flags().String("api-key-header", "", "Header name for api-key (default Authorization)")
 	serviceAddCmd.Flags().String("api-key-prefix", "", "Prefix for api-key value")
+	serviceAddCmd.Flags().String("body-key", "", "Credential key for body-param auth")
+	serviceAddCmd.Flags().String("query-key", "", "Credential key for query-param auth")
+	serviceAddCmd.Flags().String("param-name", "", "Parameter name for body-param or query-param auth")
 	serviceAddCmd.Flags().Bool("disabled", false, "Create the service in a disabled state (proxy traffic returns 403 until enabled)")
 
 	// service remove flags
