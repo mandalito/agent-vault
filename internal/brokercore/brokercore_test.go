@@ -2,7 +2,9 @@ package brokercore
 
 import (
 	"encoding/json"
+	"io"
 	"net/http"
+	"net/url"
 	"strings"
 	"testing"
 )
@@ -304,6 +306,80 @@ func TestForbiddenHintBody(t *testing.T) {
 	// Must be JSON-serializable (used by both ingresses as response body).
 	if _, err := json.Marshal(body); err != nil {
 		t.Fatalf("marshal: %v", err)
+	}
+}
+
+func TestApplyQueryParams(t *testing.T) {
+	u, _ := url.Parse("https://api.example.com/endpoint?existing=1")
+	params := map[string]string{"token": "secret123"}
+	ApplyQueryParams(u, params)
+	got := u.Query().Get("token")
+	if got != "secret123" {
+		t.Fatalf("expected token=secret123, got %q", got)
+	}
+	if u.Query().Get("existing") != "1" {
+		t.Fatal("existing param was lost")
+	}
+}
+
+func TestApplyQueryParamsNil(t *testing.T) {
+	u, _ := url.Parse("https://api.example.com/endpoint?existing=1")
+	ApplyQueryParams(u, nil)
+	if u.Query().Get("existing") != "1" {
+		t.Fatalf("expected existing param preserved")
+	}
+}
+
+func TestApplyBodyParamsFormURLEncoded(t *testing.T) {
+	originalBody := "envName=test&appid=123"
+	body := io.NopCloser(strings.NewReader(originalBody))
+	contentType := "application/x-www-form-urlencoded"
+	params := map[string]string{"session": "tok999"}
+
+	newBody, newContentType, err := ApplyBodyParams(body, contentType, params)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if newContentType != "application/x-www-form-urlencoded" {
+		t.Fatalf("expected same content type, got %q", newContentType)
+	}
+	data, _ := io.ReadAll(newBody)
+	parsed, _ := url.ParseQuery(string(data))
+	if parsed.Get("session") != "tok999" {
+		t.Fatalf("expected session=tok999, got %q", parsed.Get("session"))
+	}
+	if parsed.Get("envName") != "test" {
+		t.Fatalf("expected envName=test preserved, got %q", parsed.Get("envName"))
+	}
+}
+
+func TestApplyBodyParamsNil(t *testing.T) {
+	originalBody := "envName=test"
+	body := io.NopCloser(strings.NewReader(originalBody))
+	newBody, newCT, err := ApplyBodyParams(body, "application/x-www-form-urlencoded", nil)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if newCT != "application/x-www-form-urlencoded" {
+		t.Fatalf("expected unchanged content type")
+	}
+	data, _ := io.ReadAll(newBody)
+	if string(data) != "envName=test" {
+		t.Fatalf("expected unchanged body, got %q", string(data))
+	}
+}
+
+func TestApplyBodyParamsEmptyBody(t *testing.T) {
+	body := io.NopCloser(strings.NewReader(""))
+	params := map[string]string{"session": "tok999"}
+	newBody, _, err := ApplyBodyParams(body, "application/x-www-form-urlencoded", params)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	data, _ := io.ReadAll(newBody)
+	parsed, _ := url.ParseQuery(string(data))
+	if parsed.Get("session") != "tok999" {
+		t.Fatalf("expected session=tok999, got %q", parsed.Get("session"))
 	}
 }
 

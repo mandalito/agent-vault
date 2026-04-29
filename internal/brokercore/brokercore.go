@@ -14,7 +14,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
+	"net/url"
 	"strings"
 
 	"github.com/Infisical/agent-vault/internal/broker"
@@ -118,6 +120,52 @@ func ApplyInjection(src, dst http.Header, inject *InjectResult, extraStrip ...st
 	for k, v := range inject.Headers {
 		dst.Set(k, v)
 	}
+}
+
+// ApplyQueryParams appends query parameters to the outbound URL.
+// Existing query parameters with the same name are overwritten —
+// injected always wins. Values are url-encoded.
+func ApplyQueryParams(u *url.URL, params map[string]string) {
+	if len(params) == 0 || u == nil {
+		return
+	}
+	q := u.Query()
+	for k, v := range params {
+		q.Set(k, v)
+	}
+	u.RawQuery = q.Encode()
+}
+
+// ApplyBodyParams injects form-urlencoded parameters into the request body.
+// It reads the existing body, parses it as application/x-www-form-urlencoded,
+// adds the params, re-encodes, and returns a new ReadCloser + updated content type.
+// If the body is empty, the params become the entire body.
+// Only supports application/x-www-form-urlencoded content types.
+func ApplyBodyParams(body io.ReadCloser, contentType string, params map[string]string) (io.ReadCloser, string, error) {
+	if len(params) == 0 {
+		return body, contentType, nil
+	}
+
+	// Read existing body
+	existing, err := io.ReadAll(body)
+	if err != nil {
+		return nil, contentType, fmt.Errorf("reading request body for body-param injection: %w", err)
+	}
+
+	// Parse existing form values
+	values, err := url.ParseQuery(string(existing))
+	if err != nil {
+		// If body isn't valid form-urlencoded, start fresh
+		values = url.Values{}
+	}
+
+	// Inject params (overwrite if exists — injected always wins)
+	for k, v := range params {
+		values.Set(k, v)
+	}
+
+	encoded := values.Encode()
+	return io.NopCloser(strings.NewReader(encoded)), "application/x-www-form-urlencoded", nil
 }
 
 // helpLinks returns the standard "see available services / usage instructions"
